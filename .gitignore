@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+*.apkg
+*.colpkg
+*.anki2*
+*.ankiaddon
+*.zip
+.DS_Store

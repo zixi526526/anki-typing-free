@@ -1,0 +1,9 @@
+{
+  "package": "anki_typing_free",
+  "name": "Anki Typing Free (随手打字反馈)",
+  "version": "1.1.0",
+  "author": "Anki Typing Free",
+  "min_point_version": 231000,
+  "max_point_version": 0,
+  "conflicts": []
+}
