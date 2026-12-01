@@ -1,4 +1,4 @@
-# Anki Typing Free (`anki-typing-free`)（随手打字反馈）
+# Anki Typing Free (`anki-typing-free`)
 
 在 Anki 复习界面底部提供一个轻量、低摩擦的自由打字校验条。无需预设目标字段、无需修改卡片模板、无需选中或复制文本——随时敲出当前卡片正面或背面的任意单词、词组、搭配或例句，按 **Enter** 即可获得即时视觉与本地机械键盘音效反馈。
 
