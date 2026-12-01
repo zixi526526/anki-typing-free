@@ -1,11 +1,13 @@
 # Anki Typing Free
 
-在 Anki 复习界面底部提供一个轻量、低摩擦的自由打字校验条。无需预设目标字段、无需修改卡片模板、无需选中或复制文本——随时敲出当前卡片正面或背面的任意单词、词组、搭配或例句，按 **Enter** 即可获得即时视觉与本地机械键盘音效反馈。
+**简体中文** · [English](README.en.md)
+
+在 Anki 复习界面底部提供一个轻量、低摩擦的自由打字校验条。无需预设目标字段、无需修改卡片模板、无需选中或复制文本——随时敲出当前卡片正面或背面的任意单词、词组、搭配或例句，按 **Enter** 即可获得判定结果。打字时可播放本地机械键盘音效，提交时另有判定音效和视觉反馈。
 
 ## 安装与卸载
 
-### 安装（Windows Anki 最新版）
-1. 获取 `anki_typing_free_v1.1.0.ankiaddon` 安装包。如果只有源代码，请在仓库根目录运行 `python build_addon.py` 生成安装包。
+### 安装（Windows 版 Anki 桌面端）
+1. 从 [GitHub Releases](https://github.com/zixi526526/anki-typing-free/releases/latest) 下载 `.ankiaddon` 安装包。从源码构建时，请在仓库根目录运行 `python build_addon.py`。
 2. 双击安装包（或在 Anki 顶部菜单点击 **工具 → 插件 → 从文件安装…** 选择该文件）。
 3. 重启 Anki 即可生效。
 
@@ -51,6 +53,6 @@
 
 运行 `python build_addon.py` 生成安装包。
 
-## License
+## 许可证
 
-MIT — see [LICENSE](https://github.com/zixi526526/anki-typing-free/blob/main/LICENSE).
+采用 [MIT 许可证](LICENSE)。
