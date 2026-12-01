@@ -1,3 +1,5 @@
+![Anki Typing Free 演示：背卡时顺手练打字，按 Enter 即时匹配卡片正面或背面的内容](docs/anki-typing-free-demo.webp)
+
 # Anki Typing Free
 
 **简体中文** · [English](README.en.md)
