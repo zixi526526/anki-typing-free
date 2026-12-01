@@ -7,9 +7,12 @@
 ## 安装与卸载
 
 ### 安装（Windows 版 Anki 桌面端）
-1. 从 [GitHub Releases](https://github.com/zixi526526/anki-typing-free/releases/latest) 下载 `.ankiaddon` 安装包。从源码构建时，请在仓库根目录运行 `python build_addon.py`。
-2. 双击安装包（或在 Anki 顶部菜单点击 **工具 → 插件 → 从文件安装…** 选择该文件）。
-3. 重启 Anki 即可生效。
+
+1. [**直接下载 `anki-typing-free_v1.1.0.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.1.0/anki-typing-free_v1.1.0.ankiaddon)。
+2. 打开 Anki，选择 **工具 → 插件 → 从文件安装…**，然后选中刚下载的 `.ankiaddon` 文件。
+3. 安装完成后重启 Anki。
+
+[查看最新发布版本](https://github.com/zixi526526/anki-typing-free/releases/latest)
 
 ### 卸载 / 禁用
 - 在 Anki 顶部菜单点击 **工具 → 插件**，选中 `Anki Typing Free (随手打字反馈)`，点击 **切换启用** 或 **删除** 后重启 Anki。
