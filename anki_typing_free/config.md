@@ -14,6 +14,7 @@
 - `shortcut_toggle_mute` (默认 `"Alt+S"`): 快速静音/恢复机械键盘音效。
 - `shortcut_clear_input` (默认 `"Ctrl+U"`): 一键清空输入框。
 - `clear_on_match` / `clear_on_mismatch`: 匹配成功/未匹配后是否自动清空输入框。
+- `match_inflections`：默认开启。原文未命中时，在同一文本区域内按完整单词匹配英文单复数、时态、分词、比较级和所有格等词形。
 - `case_sensitive` / `loose_punctuation` / `strict_whole_word`: 匹配规则开关。
 - `sound_enabled` / `key_sound_enabled` / `success_sound_enabled` / `error_sound_enabled` / `sound_volume`: 音效开关与音量。
 - `font_size` / `show_session_stats` / `show_shortcut_hints`: 界面显示设置。

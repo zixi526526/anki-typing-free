@@ -1,6 +1,6 @@
 """Automated unit tests for Anki Typing Free core extraction & matching engine.
 
-Covers acceptance test cases T01-T15 from anki-typing-feedback-requirements.md
+Covers acceptance test cases T01-T15
 plus synthetic recognition and passage card fixtures.
 """
 
@@ -21,8 +21,10 @@ from core import (
     MatcherConfig,
     extract_card_regions,
     extract_text_regions,
+    get_lemmas,
     match_input,
     normalize_text,
+    tokens_match_inflection,
 )
 
 
@@ -178,6 +180,166 @@ class TestRequirementScenarios(unittest.TestCase):
             match_input("silver bullet", self.index, cs_cfg).status,
             MatchStatus.MATCHED,
         )
+
+
+class TestEnglishInflections(unittest.TestCase):
+    strict = MatcherConfig(strict_whole_word=True)
+
+    def assertFormsMatch(self, inflected, base):
+        for query, region in ((inflected, base), (base, inflected)):
+            with self.subTest(query=query, region=region):
+                result = match_input(query, CardTextIndex(1, [region]), self.strict)
+                self.assertEqual(result.status, MatchStatus.MATCHED)
+                self.assertEqual(result.matched_side, "front")
+                self.assertTrue(result.matched_via_inflection)
+
+    def test_regular_and_irregular_plurals(self):
+        for inflected, base in [
+            ("bullets", "bullet"), ("studies", "study"), ("leaves", "leaf"),
+            ("leaves", "leave"), ("boxes", "box"), ("children", "child"),
+            ("mice", "mouse"), ("criteria", "criterion"), ("analyses", "analysis"),
+        ]:
+            self.assertFormsMatch(inflected, base)
+        self.assertTrue({"leaves", "leave", "leaf"} <= get_lemmas("Leaves"))
+
+    def test_verb_forms(self):
+        for base, forms in [
+            ("accept", ("accepted", "accepting", "accepts")),
+            ("go", ("went", "gone", "going")),
+            ("run", ("ran", "running")),
+            ("stop", ("stopped", "stopping")),
+            ("study", ("studied", "studying")),
+            ("write", ("wrote", "written")),
+            ("went", ("gone",)),
+        ]:
+            for form in forms:
+                self.assertFormsMatch(form, base)
+
+    def test_comparatives_and_superlatives(self):
+        for base, forms in [
+            ("good", ("better", "best")),
+            ("well", ("better", "best")),
+            ("big", ("bigger", "biggest")),
+            ("happy", ("happier", "happiest")),
+        ]:
+            for form in forms:
+                self.assertFormsMatch(form, base)
+
+    def test_possessives_and_contractions(self):
+        for possessive, base in [
+            ("children's", "child"), ("students'", "student"),
+            ("children’s books", "child book"),
+        ]:
+            self.assertFormsMatch(possessive, base)
+        result = match_input("student's", CardTextIndex(1, ["student"]), self.strict)
+        self.assertTrue(result.matched_via_inflection)
+        # The exact matcher treats the apostrophe as a word boundary.
+        result = match_input("student", CardTextIndex(1, ["student's"]), self.strict)
+        self.assertEqual(result.status, MatchStatus.MATCHED)
+        self.assertFalse(result.matched_via_inflection)
+        self.assertTrue({"child", "children", "children's"} <= get_lemmas("children's"))
+        self.assertTrue({"student", "students", "students'"} <= get_lemmas("students'"))
+        index = CardTextIndex(1, ["Don't accept the terms.", "Children's books"])
+        for loose in (False, True):
+            cfg = MatcherConfig(strict_whole_word=True, loose_punctuation=loose)
+            self.assertTrue(match_input("Don't accept the term", index, cfg).matched_via_inflection)
+            self.assertTrue(match_input("child book", index, cfg).matched_via_inflection)
+            self.assertEqual(match_input("t accept the term", index, cfg).status, MatchStatus.UNMATCHED)
+
+    def test_contiguous_phrases_and_sentences(self):
+        self.assertFormsMatch("important limitations", "important limitation")
+        self.assertFormsMatch("They prepared fresh meals", "They prepare fresh meal")
+        self.assertFormsMatch("practice-boxes", "practice box")
+        index = CardTextIndex(1, ['They found "important limitations." after testing.'])
+        self.assertTrue(match_input("important limitation", index, self.strict).matched_via_inflection)
+        self.assertEqual(match_input("found limitation", index, self.strict).status, MatchStatus.UNMATCHED)
+
+    def test_oov_neologisms(self):
+        for inflected, base in [
+            ("microplastics", "microplastic"), ("tokenizers", "tokenizer"),
+            ("selfies", "selfie"), ("emojis", "emoji"),
+            ("refactored", "refactor"), ("glorpies", "glorpy"), ("glorpxes", "glorpx"),
+            ("zorbled", "zorble"), ("zorbled", "zorbl"), ("zorbling", "zorble"),
+            ("zorbling", "zorbl"), ("glorpped", "glorp"), ("glorpping", "glorp"),
+        ]:
+            self.assertFormsMatch(inflected, base)
+
+    def test_known_word_typos_and_stemmer_traps(self):
+        for query, region in [
+            ("studed", "study"), ("runing", "run"), ("stoped", "stop"),
+            ("accpeted", "accept"), ("goed", "go"), ("childs", "child"),
+            ("university", "universal"), ("policy", "police"), ("organization", "organ"),
+            ("qing", "q"), ("zzed", "zz"),
+        ]:
+            with self.subTest(query=query, region=region):
+                self.assertFalse(tokens_match_inflection(query, region))
+                self.assertEqual(
+                    match_input(query, CardTextIndex(1, [region]), self.strict).status,
+                    MatchStatus.UNMATCHED,
+                )
+
+    def test_token_boundaries_and_no_cross_region_matching(self):
+        index = CardTextIndex.from_html(
+            1, "<div>silver</div><div>bullet</div><div>fresh meals</div>", "<div>boxes</div>"
+        )
+        for query in ("sil", "silver bullets", "meal box", "fresh boxes", "1 2", "猫"):
+            with self.subTest(query=query):
+                self.assertEqual(match_input(query, index, self.strict).status, MatchStatus.UNMATCHED)
+        self.assertEqual(match_input("sil bullet", CardTextIndex(2, ["silver bullets"])).status,
+                         MatchStatus.UNMATCHED)
+
+    def test_case_sensitive_token_shapes(self):
+        cfg = MatcherConfig(case_sensitive=True, strict_whole_word=True)
+        for query, region in [
+            ("Silver Bullet", "silver bullet"), ("Silver Bullets", "silver bullets"),
+            ("Silver bullets", "silver bullet"), ("SILVER BULLETS", "SILVER bullet"),
+            ("BuLLeTs", "BuLLet"),
+        ]:
+            with self.subTest(query=query, region=region):
+                self.assertEqual(match_input(query, CardTextIndex(1, [region]), cfg).status,
+                                 MatchStatus.UNMATCHED)
+        for query, region in [
+            ("Silver Bullets", "Silver Bullet"), ("SILVER BULLETS", "SILVER BULLET"),
+            ("Children's Books", "Child Book"),
+        ]:
+            with self.subTest(query=query, region=region):
+                self.assertTrue(match_input(query, CardTextIndex(1, [region]), cfg).matched_via_inflection)
+
+    def test_internal_punctuation_follows_setting(self):
+        loose = MatcherConfig(loose_punctuation=True)
+        for query, region in [
+            ("silver, bullets", "silver bullet"), ("silver bullets", "silver, bullet"),
+            ("silver + bullets", "silver bullet"),
+        ]:
+            with self.subTest(query=query, region=region):
+                index = CardTextIndex(1, [region])
+                self.assertEqual(match_input(query, index).status, MatchStatus.UNMATCHED)
+                self.assertTrue(match_input(query, index, loose).matched_via_inflection)
+        index = CardTextIndex(1, ['(silver, bullet)'])
+        self.assertTrue(match_input("silver, bullets", index).matched_via_inflection)
+        self.assertTrue(match_input("(silver, bullets)", index).matched_via_inflection)
+
+    def test_opt_out_exact_priority_and_match_flags(self):
+        index = CardTextIndex(1, ["bullet"], ["bullets"])
+        exact = match_input("bullet", index, self.strict)
+        self.assertEqual((exact.status, exact.matched_side), (MatchStatus.MATCHED, "front"))
+        self.assertFalse(exact.matched_via_inflection)
+        # Existing substring behavior still takes priority when whole-word matching is off.
+        self.assertFalse(match_input("bullet", CardTextIndex(1, ["bullets"])).matched_via_inflection)
+
+        index = CardTextIndex(1, ["went"], ["going"])
+        for card_index, side in ((index, "both"), (CardTextIndex(1, [], ["going"]), "back")):
+            result = match_input("go", card_index, self.strict)
+            self.assertEqual((result.status, result.matched_side), (MatchStatus.MATCHED, side))
+            self.assertTrue(result.matched_via_inflection)
+
+        disabled = MatcherConfig(strict_whole_word=True, match_inflections=False)
+        self.assertEqual(match_input("go", index, disabled).status, MatchStatus.UNMATCHED)
+        self.assertFalse(match_input("went", index, disabled).matched_via_inflection)
+        for query, status in (("", MatchStatus.EMPTY), ("zebra", MatchStatus.UNMATCHED)):
+            result = match_input(query, index)
+            self.assertEqual(result.status, status)
+            self.assertFalse(result.matched_via_inflection)
 
 
 class TestSyntheticCardTemplates(unittest.TestCase):
