@@ -10,7 +10,7 @@
 
 ### 安装（Windows 版 Anki 桌面端）
 
-1. [**直接下载 `anki-typing-free_v1.1.0.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.1.0/anki-typing-free_v1.1.0.ankiaddon)。
+1. [**直接下载 `anki-typing-free_v1.1.1.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.1.1/anki-typing-free_v1.1.1.ankiaddon)。
 2. 打开 Anki，选择 **工具 → 插件 → 从文件安装…**，然后选中刚下载的 `.ankiaddon` 文件。
 3. 安装完成后重启 Anki。
 

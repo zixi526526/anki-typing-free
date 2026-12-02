@@ -29,7 +29,7 @@ def _extract_card_index(card: Any) -> CardTextIndex:
     front_html = ""
     back_html = ""
     try:
-        # Anki 23.10+ / 24.x / 25.x preferred read-only render_output() API
+        # Anki 23.10+ / 24.x / 25.x / 26.x preferred read-only render_output() API
         if hasattr(card, "render_output"):
             out = card.render_output()
             front_html = getattr(out, "question_text", "") or ""
@@ -70,7 +70,21 @@ class TypingFeedbackController:
         self._input_mode_active: bool = False
 
         self._current_card_id: Optional[int] = None
+        self._last_was_answer: bool = False
         self._current_index: CardTextIndex = CardTextIndex.unavailable(None)
+
+        # Re-entrancy guards (prevents Qt focusChanged -> refresh_if_needed recursion)
+        self._in_card_hook: bool = False
+        self._applying_focus: bool = False
+
+        # Coalesced single-shot timers for asynchronous focus lock
+        self._focus_timer_primary = QTimer(mw)
+        self._focus_timer_primary.setSingleShot(True)
+        self._focus_timer_primary.timeout.connect(self._focus_input_box)
+
+        self._focus_timer_followup = QTimer(mw)
+        self._focus_timer_followup.setSingleShot(True)
+        self._focus_timer_followup.timeout.connect(self._focus_input_box)
 
         # Session-only in-memory counts (never stores typed text or card content)
         self._session_total: int = 0
@@ -160,6 +174,10 @@ class TypingFeedbackController:
         self._bar = bar
         return bar
 
+    def _set_bar_visible(self, bar: TypingFeedbackBar, visible: bool) -> None:
+        if bar.isVisible() != visible:
+            bar.setVisible(visible)
+
     def _setup_shortcuts(self) -> None:
         for sc in (self._shortcut_mode, self._shortcut_bar):
             if sc is not None:
@@ -195,32 +213,54 @@ class TypingFeedbackController:
     def _is_in_review(self) -> bool:
         return getattr(mw, "state", "") == "review" and getattr(mw, "reviewer", None) is not None
 
+    def _cancel_pending_focus(self) -> None:
+        self._focus_timer_primary.stop()
+        self._focus_timer_followup.stop()
+
     def _focus_input_box(self) -> None:
+        if self._applying_focus or self._in_card_hook:
+            return
         if not self._is_in_review() or not self._input_mode_active:
             return
         if self._bar is None or not self._bar.isVisible():
             return
-        self._bar.input_edit.setFocus()
+        # Never steal focus when main window is inactive (e.g. Settings dialog or another app)
+        if hasattr(mw, "isActiveWindow") and not mw.isActiveWindow():
+            return
+        if self._bar.input_edit.hasFocus():
+            return
 
-    def _schedule_focus_lock(self) -> None:
-        """Keep focus in the input box after Anki's webview finishes loading."""
+        self._applying_focus = True
+        try:
+            self._bar.input_edit.setFocus()
+        finally:
+            self._applying_focus = False
+
+    def _schedule_focus_lock(self, delay_ms: int = 40) -> None:
+        """Defer focus asynchronously so Anki's reviewer/focus hooks fully unwind first.
+
+        Synchronous setFocus() inside reviewer_did_show_question triggers
+        QApplication.focusChanged -> mw.on_focus_did_change -> reviewer.refresh_if_needed
+        -> nextCard -> _showQuestion, causing a RecursionError on Anki 26+.
+        """
         if not self._input_mode_active:
             return
-        self._focus_input_box()
-        QTimer.singleShot(60, self._focus_input_box)
-        QTimer.singleShot(180, self._focus_input_box)
+        self._focus_timer_primary.start(max(0, delay_ms))
+        self._focus_timer_followup.start(max(180, delay_ms + 140))
 
     # --- Hook handlers ---
 
     def on_state_did_change(self, new_state: str, old_state: str) -> None:
         bar = self._ensure_bar()
         if new_state == "review":
-            bar.setVisible(not self._bar_user_hidden)
+            self._set_bar_visible(bar, not self._bar_user_hidden)
             if self._input_mode_active and not self._bar_user_hidden:
-                self._schedule_focus_lock()
+                self._schedule_focus_lock(delay_ms=50)
         else:
-            bar.setVisible(False)
+            self._cancel_pending_focus()
+            self._set_bar_visible(bar, False)
             self._current_card_id = None
+            self._last_was_answer = False
             self._current_index = CardTextIndex.unavailable(None)
 
     def on_theme_did_change(self) -> None:
@@ -228,28 +268,45 @@ class TypingFeedbackController:
             self._bar.apply_theme(bool(getattr(theme_manager, "night_mode", False)))
 
     def on_show_question(self, card: Any) -> None:
-        bar = self._ensure_bar()
-        bar.setVisible(not self._bar_user_hidden)
+        if self._in_card_hook:
+            return
+        self._in_card_hook = True
+        try:
+            bar = self._ensure_bar()
+            self._set_bar_visible(bar, not self._bar_user_hidden)
 
-        card_id = getattr(card, "id", None)
-        self._current_card_id = card_id
-        self._current_index = _extract_card_index(card)
-        bar.reset_for_new_card()
-
-        if self._input_mode_active and not self._bar_user_hidden:
-            self._schedule_focus_lock()
-
-    def on_show_answer(self, card: Any) -> None:
-        bar = self._ensure_bar()
-        card_id = getattr(card, "id", None)
-        # Keep existing input & feedback intact when flipping the same card;
-        # only refresh index if card_id changed or was unavailable.
-        if card_id != self._current_card_id or not self._current_index.available:
+            card_id = getattr(card, "id", None)
+            is_new_turn = (card_id != self._current_card_id) or self._last_was_answer
             self._current_card_id = card_id
+            self._last_was_answer = False
             self._current_index = _extract_card_index(card)
 
-        if self._input_mode_active and not self._bar_user_hidden:
-            self._schedule_focus_lock()
+            if is_new_turn:
+                bar.reset_for_new_card()
+
+            if self._input_mode_active and not self._bar_user_hidden:
+                self._schedule_focus_lock(delay_ms=50)
+        finally:
+            self._in_card_hook = False
+
+    def on_show_answer(self, card: Any) -> None:
+        if self._in_card_hook:
+            return
+        self._in_card_hook = True
+        try:
+            bar = self._ensure_bar()
+            card_id = getattr(card, "id", None)
+            self._last_was_answer = True
+            # Keep existing input & feedback intact when flipping the same card;
+            # only refresh index if card_id changed or was unavailable.
+            if card_id != self._current_card_id or not self._current_index.available:
+                self._current_card_id = card_id
+                self._current_index = _extract_card_index(card)
+
+            if self._input_mode_active and not self._bar_user_hidden:
+                self._schedule_focus_lock(delay_ms=50)
+        finally:
+            self._in_card_hook = False
 
     # --- Input Mode & Actions ---
 
@@ -261,23 +318,33 @@ class TypingFeedbackController:
             self.exit_input_mode()
         else:
             self._bar_user_hidden = False
-            bar.setVisible(True)
+            self._set_bar_visible(bar, True)
             self._input_mode_active = True
             bar.set_input_mode_active(True)
-            self._schedule_focus_lock()
+            self._schedule_focus_lock(delay_ms=0)
 
     def exit_input_mode(self) -> None:
+        self._cancel_pending_focus()
         self._input_mode_active = False
         if self._bar is not None:
             self._bar.set_input_mode_active(False)
-            self._bar.input_edit.clearFocus()
-        # Return keyboard focus cleanly to Anki's reviewer webview
+            if self._bar.input_edit.hasFocus():
+                self._bar.input_edit.clearFocus()
+        # Return keyboard focus asynchronously to Anki's reviewer webview
         web = getattr(mw, "web", None)
         if web is not None:
-            try:
-                web.setFocus()
-            except Exception:
-                pass
+            QTimer.singleShot(0, lambda: self._safe_focus_web(web))
+
+    def _safe_focus_web(self, web: Any) -> None:
+        if self._input_mode_active or self._applying_focus:
+            return
+        self._applying_focus = True
+        try:
+            web.setFocus()
+        except Exception:
+            pass
+        finally:
+            self._applying_focus = False
 
     def toggle_bar_visibility(self) -> None:
         if not self._is_in_review():
@@ -285,12 +352,12 @@ class TypingFeedbackController:
         bar = self._ensure_bar()
         if bar.isVisible():
             self._bar_user_hidden = True
-            bar.setVisible(False)
+            self._set_bar_visible(bar, False)
             if self._input_mode_active:
                 self.exit_input_mode()
         else:
             self._bar_user_hidden = False
-            bar.setVisible(True)
+            self._set_bar_visible(bar, True)
 
     def toggle_mute(self) -> None:
         new_cfg = AddonConfig(**{**self._config.to_dict(), "sound_enabled": not self._config.sound_enabled})
@@ -300,10 +367,13 @@ class TypingFeedbackController:
             self._bar.set_feedback("info", status_txt)
 
     def open_settings(self) -> None:
+        self._cancel_pending_focus()
         dlg = SettingsDialog(self._config, parent=mw)
         if dlg.exec():
             new_cfg = dlg.build_config()
             self._save_config(new_cfg)
+        if self._input_mode_active and self._is_in_review():
+            self._schedule_focus_lock(delay_ms=50)
 
     def on_submit_input(self, text: str) -> None:
         if self._bar is None:
@@ -347,7 +417,7 @@ class TypingFeedbackController:
             except Exception:
                 logger.warning("Failed to flip card on double-Space")
             if self._input_mode_active:
-                self._schedule_focus_lock()
+                self._schedule_focus_lock(delay_ms=50)
         elif state == "answer":
             action = self._config.double_space_answer_action
             if action in ("easy", "good", "hard", "again"):
@@ -391,6 +461,6 @@ class TypingFeedbackController:
         try:
             mw.onUndo()
             if self._input_mode_active:
-                self._schedule_focus_lock()
+                self._schedule_focus_lock(delay_ms=60)
         except Exception:
             pass

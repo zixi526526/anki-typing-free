@@ -8,7 +8,7 @@ Anki Typing Free adds a typing bar to the bottom of the Anki reviewer. Type any 
 
 ### Installation (Anki Desktop on Windows)
 
-1. [**Download `anki-typing-free_v1.1.0.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.1.0/anki-typing-free_v1.1.0.ankiaddon).
+1. [**Download `anki-typing-free_v1.1.1.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.1.1/anki-typing-free_v1.1.1.ankiaddon).
 2. Open Anki, choose **Tools → Add-ons → Install from file…**, and select the downloaded `.ankiaddon` file.
 3. Restart Anki after installation.
 
