@@ -10,7 +10,7 @@
 
 ### 安装（Windows 版 Anki 桌面端）
 
-1. [**直接下载 `anki-typing-free_v1.1.1.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.1.1/anki-typing-free_v1.1.1.ankiaddon)。
+1. [**直接下载 `anki-typing-free_v1.2.0.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.2.0/anki-typing-free_v1.2.0.ankiaddon)。
 2. 打开 Anki，选择 **工具 → 插件 → 从文件安装…**，然后选中刚下载的 `.ankiaddon` 文件。
 3. 安装完成后重启 Anki。
 
@@ -50,6 +50,7 @@
 
 - 自动提取当前卡片正反面有效可见文本，未翻面时也可校验背面，不自动翻面、不泄露背面原文。
 - 默认不区分大小写、规范化空白与引号、内联标签不断词、跨区不乱拼、过滤 CSS/JS/属性/隐藏元素与 `[sound:...]`。
+- 原文未命中时，默认在同一文本区域内按完整单词匹配英文词形，例如 `important limitation` 可命中 `important limitations`。支持单复数、时态、分词、比较级等，可在设置中关闭。
 - 完全本地运行，内置机械键盘 WAV 音效，不联网、不监听系统全局键盘、不持久化保存输入原文。
 
 ## 开发与测试

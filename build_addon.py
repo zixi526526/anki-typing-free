@@ -12,7 +12,7 @@ with ZipFile(output, "w") as archive:
         rel = path.relative_to(source)
         if not path.is_file() or any(p.startswith(".") or p == "__pycache__" for p in rel.parts):
             continue
-        if path.name != "LICENSE" and path.suffix not in {".py", ".md", ".json", ".wav"}:
+        if path.name != "LICENSE" and path.suffix not in {".py", ".md", ".json", ".wav", ".gz"}:
             continue
         info = ZipInfo(rel.as_posix(), (2020, 1, 1, 0, 0, 0))
         info.compress_type = ZIP_DEFLATED

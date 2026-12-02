@@ -180,6 +180,9 @@ class SettingsDialog(QDialog):
         self.chk_loose_punct.setChecked(config.loose_punctuation)
         self.chk_case_sens = QCheckBox("区分大小写")
         self.chk_case_sens.setChecked(config.case_sensitive)
+        self.chk_inflections = QCheckBox("宽松英文词形匹配（单复数 / 时态 / 分词 / 比较级等）")
+        self.chk_inflections.setChecked(config.match_inflections)
+        match_layout.addWidget(self.chk_inflections)
         match_layout.addWidget(self.chk_strict_word)
         match_layout.addWidget(self.chk_loose_punct)
         match_layout.addWidget(self.chk_case_sens)
@@ -295,6 +298,7 @@ class SettingsDialog(QDialog):
             case_sensitive=self.chk_case_sens.isChecked(),
             loose_punctuation=self.chk_loose_punct.isChecked(),
             strict_whole_word=self.chk_strict_word.isChecked(),
+            match_inflections=self.chk_inflections.isChecked(),
             sound_enabled=self.chk_sound.isChecked(),
             key_sound_enabled=self.chk_key_sound.isChecked(),
             success_sound_enabled=self.chk_success_sound.isChecked(),

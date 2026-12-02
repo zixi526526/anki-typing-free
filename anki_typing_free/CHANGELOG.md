@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.2.0 (2026-12-02)
+
+- 默认开启英文词形匹配，支持单复数、动词时态与分词、比较级、最高级和所有格。词形命中时会显示「匹配成功（词形变化）」。
+- 内置 LemmInflect 词表，首次需要词形匹配时加载。可在「匹配与清空规则」关闭此功能。
+
 ## v1.1.1 (2026-12-01)
 - 修复：解决 Anki 26.x（Qt 6.11）在 `reviewer_did_show_question` 中同步调用 `setFocus()` 触发 `on_focus_changed -> refresh_if_needed -> nextCard -> _showQuestion` 导致 `RecursionError: maximum recursion depth exceeded` 的问题。
 - 改进：所有输入焦点锁定改为异步防抖单次 `QTimer` 调度，并加入重入保护、窗口激活检查（打开设置窗或切换其他应用时不抢焦点）以及同卡刷新防误清空逻辑。

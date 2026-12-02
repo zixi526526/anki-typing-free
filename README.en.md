@@ -8,7 +8,7 @@ Anki Typing Free adds a typing bar to the bottom of the Anki reviewer. Type any 
 
 ### Installation (Anki Desktop on Windows)
 
-1. [**Download `anki-typing-free_v1.1.1.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.1.1/anki-typing-free_v1.1.1.ankiaddon).
+1. [**Download `anki-typing-free_v1.2.0.ankiaddon`**](https://github.com/zixi526526/anki-typing-free/releases/download/v1.2.0/anki-typing-free_v1.2.0.ankiaddon).
 2. Open Anki, choose **Tools → Add-ons → Install from file…**, and select the downloaded `.ankiaddon` file.
 3. Restart Anki after installation.
 
@@ -50,6 +50,7 @@ Open the gear icon next to the typing bar or choose **Tools → Typing Free 设�
 
 - The add-on checks visible text from either side of the card, including the back before you reveal it. Checking your input keeps the card on its current side and leaves the answer text hidden.
 - Matching is case-insensitive by default and normalizes whitespace and quotation marks. Inline formatting preserves words, separate text regions stay separate, and CSS, JavaScript, attributes, hidden elements, and `[sound:...]` markers are excluded.
+- If the original text does not match, the add-on checks English inflections across whole words within the same text region. For example, `important limitation` matches `important limitations`. This setting is on by default and supports plurals, verb forms, comparatives, and possessives.
 - The add-on runs locally with bundled WAV files. It makes no network requests, uses no system-wide keyboard listener, and does not persist the text you type.
 
 ## Development and tests

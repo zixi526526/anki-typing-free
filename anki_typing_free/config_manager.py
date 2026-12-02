@@ -39,12 +39,14 @@ class AddonConfig:
     font_size: int = 15
     show_session_stats: bool = True
     show_shortcut_hints: bool = True
+    match_inflections: bool = True
 
     def to_matcher_config(self) -> MatcherConfig:
         return MatcherConfig(
             case_sensitive=self.case_sensitive,
             loose_punctuation=self.loose_punctuation,
             strict_whole_word=self.strict_whole_word,
+            match_inflections=self.match_inflections,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -122,6 +124,7 @@ class AddonConfig:
             case_sensitive=_bool("case_sensitive", defaults.case_sensitive),
             loose_punctuation=_bool("loose_punctuation", defaults.loose_punctuation),
             strict_whole_word=_bool("strict_whole_word", defaults.strict_whole_word),
+            match_inflections=_bool("match_inflections", defaults.match_inflections),
             sound_enabled=_bool("sound_enabled", defaults.sound_enabled),
             key_sound_enabled=_bool("key_sound_enabled", defaults.key_sound_enabled),
             success_sound_enabled=_bool(

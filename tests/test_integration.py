@@ -3,9 +3,14 @@
 import json
 import os
 import py_compile
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 import wave
+from pathlib import Path
+from zipfile import ZipFile
 
 ADDON_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", "anki_typing_free")
@@ -24,7 +29,7 @@ class TestAddonAssetsAndConfig(unittest.TestCase):
         with open(os.path.join(ADDON_DIR, "manifest.json"), encoding="utf-8") as f:
             manifest = json.load(f)
         self.assertEqual(manifest["package"], "anki_typing_free")
-        self.assertEqual(manifest["version"], "1.1.1")
+        self.assertEqual(manifest["version"], "1.2.0")
 
         with open(os.path.join(ADDON_DIR, "config.json"), encoding="utf-8") as f:
             raw_cfg = json.load(f)
@@ -40,6 +45,12 @@ class TestAddonAssetsAndConfig(unittest.TestCase):
         self.assertEqual(cfg.shortcut_undo, "Alt+Z")
         self.assertEqual(cfg.shortcut_toggle_mute, "Alt+S")
         self.assertEqual(cfg.shortcut_clear_input, "Ctrl+U")
+        self.assertIs(raw_cfg["match_inflections"], True)
+        self.assertTrue(cfg.to_matcher_config().match_inflections)
+        self.assertTrue(AddonConfig.from_dict({}).match_inflections)
+        disabled = AddonConfig.from_dict({"match_inflections": False})
+        self.assertFalse(disabled.to_matcher_config().match_inflections)
+        self.assertIs(disabled.to_dict()["match_inflections"], False)
 
         # Invalid double_space_answer_action falls back safely to 'good'
         bad_cfg = AddonConfig.from_dict({"double_space_answer_action": "invalid_val"})
@@ -56,8 +67,57 @@ class TestAddonAssetsAndConfig(unittest.TestCase):
                 if fname.endswith(".py"):
                     py_files.append(os.path.join(root, fname))
         self.assertGreaterEqual(len(py_files), 10)
-        for p in py_files:
-            py_compile.compile(p, doraise=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, path in enumerate(py_files):
+                py_compile.compile(path, cfile=os.path.join(tmp, f"{i}.pyc"), doraise=True)
+
+    def test_bundled_lexicon_loads_lazily_and_quickly(self):
+        # A fresh interpreter ensures these checks run before any lookup.
+        script = """
+from time import perf_counter
+
+from anki_typing_free.core import CardTextIndex, MatcherConfig, MatchStatus, inflection, match_input
+
+assert inflection._LEMMA_MAP is None
+result = match_input("sample text", CardTextIndex(1, ["sample text"]))
+assert result.status == MatchStatus.MATCHED
+assert not result.matched_via_inflection
+
+index = CardTextIndex(1, ["boxes"])
+assert match_input("box", index, MatcherConfig(
+    match_inflections=False, strict_whole_word=True
+)).status == MatchStatus.UNMATCHED
+assert match_input("猫", index).status == MatchStatus.UNMATCHED
+assert inflection._LEMMA_MAP is None
+
+start = perf_counter()
+assert inflection.get_lemmas("leaves") == frozenset({"leaves", "leaf", "leave"})
+print(perf_counter() - start)
+assert len(inflection._LEMMA_MAP) > 50_000
+assert "leaf" in inflection._KNOWN_WORDS
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=INTERMEDIATE_DIR,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(float(result.stdout.splitlines()[-1]), 2.0)
+
+    def test_build_addon_packages_lexicon_and_license(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "anki_typing_free"
+            shutil.copytree(ADDON_DIR, source, ignore=shutil.ignore_patterns("__pycache__"))
+            builder = shutil.copy2(Path(INTERMEDIATE_DIR) / "build_addon.py", root)
+            subprocess.run([sys.executable, builder], cwd=root, check=True, capture_output=True)
+
+            output = root / "anki_typing_free_v1.2.0.ankiaddon"
+            with ZipFile(output) as archive:
+                for name in ("core/data/lemma_lu.csv.gz", "THIRD_PARTY_LICENSES.md"):
+                    self.assertEqual(archive.read(name), (source / name).read_bytes())
+                self.assertIn(b"Copyright (C) 2019 Brad Jascob", archive.read("THIRD_PARTY_LICENSES.md"))
 
     def test_mechanical_wav_assets_and_volume_scaling(self):
         sounds_dir = os.path.join(ADDON_DIR, "audio", "sounds")

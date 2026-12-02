@@ -391,7 +391,8 @@ class TypingFeedbackController:
         self._session_total += 1
         if result.status == MatchStatus.MATCHED:
             self._session_matched += 1
-            self._bar.set_feedback("matched", "✓ 匹配成功")
+            feedback = "✓ 匹配成功（词形变化）" if result.matched_via_inflection else "✓ 匹配成功"
+            self._bar.set_feedback("matched", feedback)
             self._sound.play_success()
             if self._config.clear_on_match:
                 self._bar.input_edit.clear()

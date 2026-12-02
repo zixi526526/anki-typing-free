@@ -18,6 +18,7 @@
   "case_sensitive": false,
   "loose_punctuation": false,
   "strict_whole_word": false,
+  "match_inflections": true,
   "sound_enabled": true,
   "key_sound_enabled": true,
   "success_sound_enabled": true,
