@@ -24,7 +24,7 @@ class TestAddonAssetsAndConfig(unittest.TestCase):
         with open(os.path.join(ADDON_DIR, "manifest.json"), encoding="utf-8") as f:
             manifest = json.load(f)
         self.assertEqual(manifest["package"], "anki_typing_free")
-        self.assertEqual(manifest["version"], "1.1.0")
+        self.assertEqual(manifest["version"], "1.1.1")
 
         with open(os.path.join(ADDON_DIR, "config.json"), encoding="utf-8") as f:
             raw_cfg = json.load(f)

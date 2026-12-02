@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1 (2026-12-01)
+- 修复：解决 Anki 26.x（Qt 6.11）在 `reviewer_did_show_question` 中同步调用 `setFocus()` 触发 `on_focus_changed -> refresh_if_needed -> nextCard -> _showQuestion` 导致 `RecursionError: maximum recursion depth exceeded` 的问题。
+- 改进：所有输入焦点锁定改为异步防抖单次 `QTimer` 调度，并加入重入保护、窗口激活检查（打开设置窗或切换其他应用时不抢焦点）以及同卡刷新防误清空逻辑。
+
 ## v1.1.0 (2026-11-30)
 - 新增：在显示答案（Answer）状态下的输入模式中，连按两次空格默认触发「良好（Good，等同 Alt+W）」，并可在设置中切换为简单 / 困难 / 重来 / 不执行操作。
 - 新增：分页式设置窗口中的专属 **「输入模式快捷键」配置页**，支持直接按键录制自定义所有模式切换、评分、重播、撤销、静音与清空快捷键，并提供「恢复默认快捷键」按钮。

@@ -5,7 +5,7 @@
 ## 安装与卸载
 
 ### 安装（Windows Anki 最新版）
-1. 获取 `anki_typing_free_v1.1.0.ankiaddon` 安装包。如果只有源代码，请在仓库根目录运行 `python build_addon.py` 生成安装包。
+1. 获取 `anki_typing_free_v1.1.1.ankiaddon` 安装包。如果只有源代码，请在仓库根目录运行 `python build_addon.py` 生成安装包。
 2. 双击安装包（或在 Anki 顶部菜单点击 **工具 → 插件 → 从文件安装…** 选择该文件）。
 3. 重启 Anki 即可生效。
 
